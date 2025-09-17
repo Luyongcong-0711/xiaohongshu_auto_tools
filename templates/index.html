@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.title}}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        /* 深色模式自定义样式 */
+        [data-bs-theme="dark"] {
+            --bs-body-bg: #212529;
+            --bs-body-color: #dee2e6;
+        }
+        
+        [data-bs-theme="dark"] .card {
+            --bs-card-bg: #343a40;
+            border-color: #495057;
+        }
+        
+        [data-bs-theme="dark"] .form-control {
+            background-color: #495057;
+            border-color: #6c757d;
+            color: #dee2e6;
+        }
+        
+        [data-bs-theme="dark"] .form-control:focus {
+            background-color: #495057;
+            border-color: #0d6efd;
+            color: #dee2e6;
+        }
+        
+        [data-bs-theme="dark"] .btn-outline-primary {
+            color: #0d6efd;
+            border-color: #0d6efd;
+        }
+        
+        [data-bs-theme="dark"] .btn-outline-primary:hover {
+            background-color: #0d6efd;
+            border-color: #0d6efd;
+            color: #fff;
+        }
+        
+        /* 主题切换按钮样式 */
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1050;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        
+        /* 日志区域样式 */
+        [data-bs-theme="dark"] #logMessages {
+            background-color: #2d3748;
+            color: #e2e8f0;
+            border-color: #4a5568;
+        }
+        
+        [data-bs-theme="light"] #logMessages {
+            background-color: #f8f9fa;
+            color: #495057;
+            border-color: #dee2e6;
+        }
+        
+        /* 强制停止按钮样式 */
+        .force-stop-btn {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            z-index: 1049;
+        }
+        .task-card {
+            transition: all 0.3s ease;
+        }
+        .task-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .status-pending { color: #6c757d; }
+        .status-running { color: #0d6efd; }
+        .status-completed { color: #198754; }
+        .status-failed { color: #dc3545; }
+        .log-container {
+            max-height: 300px;
+            overflow-y: auto;
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 0.375rem;
+            padding: 1rem;
+            font-family: 'Courier New', monospace;
+            font-size: 0.875rem;
+        }
+        .log-message {
+            margin-bottom: 0.25rem;
+            padding: 0.25rem 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+        .log-message:last-child {
+            border-bottom: none;
+        }
+        .feature-section {
+            background-color: #f8f9fa;
+            border-radius: 0.5rem;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+        .connection-status {
+            position: fixed;
+            top: 20px;
+            right: 80px;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <!-- 主题切换按钮 -->
+    <button class="btn btn-outline-secondary theme-toggle" id="themeToggle" title="切换主题">
+        <i class="bi bi-moon-fill" id="themeIcon"></i>
+    </button>
+    
+    <!-- 强制停止按钮 -->
+    <button class="btn btn-danger force-stop-btn" id="forceStopBtn" title="强制停止所有操作" style="display: none;">
+        <i class="bi bi-stop-fill"></i>
+    </button>
+    
+    <!-- 紧急刷新按钮 -->
+    <button class="btn btn-warning" id="emergencyRefreshBtn" title="紧急刷新页面" 
+            style="position: fixed; top: 10px; left: 10px; z-index: 1051; display: none;">
+        <i class="bi bi-arrow-clockwise"></i>
+    </button>
+    
+    <div class="connection-status">
+        <span id="connectionStatus" class="badge bg-secondary">连接中...</span>
+    </div>
+
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-12">
+                <h1 class="mb-4 text-center">
+                    <i class="bi bi-robot"></i> 小红书自动操作工具
+                </h1>
+            </div>
+        </div>
+
+        <!-- 登录状态检查 -->
+        <div class="feature-section">
+            <h3><i class="bi bi-person-check"></i> 登录状态检查</h3>
+            <p class="text-muted">检查当前小红书账户的登录状态</p>
+            <button id="checkLoginBtn" class="btn btn-outline-primary">
+                <i class="bi bi-search"></i> 检查登录状态
+            </button>
+            <div id="loginResult" class="mt-3"></div>
+        </div>
+
+        <!-- 评论文章 -->
+        <div class="feature-section">
+            <h3><i class="bi bi-chat-dots"></i> 自动评论文章</h3>
+            <p class="text-muted">自动浏览主页文章并进行评论，复制第一条评论内容并回复。可选择先搜索特定内容再评论。</p>
+            <form id="commentForm">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="commentSearchTerm" class="form-label">目标文章 <span class="text-muted">(可选)</span></label>
+                            <input type="text" class="form-control" id="commentSearchTerm" 
+                                   placeholder="例如：美妆、旅游、美食...">
+                            <div class="form-text">留空则评论主页文章，填写则搜索后评论</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="commentCount" class="form-label">评论文章数量</label>
+                            <input type="number" class="form-control" id="commentCount" 
+                                   min="1" max="10" value="5" required>
+                            <div class="form-text">建议不超过10篇，避免过于频繁</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">&nbsp;</label>
+                            <button type="submit" class="btn btn-primary d-block w-100">
+                                <i class="bi bi-chat-dots"></i> 开始评论文章
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+            <div id="commentControls" class="mt-3" style="display: none;">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> 评论任务正在运行中...
+                    <button id="cancelCommentBtn" class="btn btn-sm btn-outline-warning ms-2">
+                        <i class="bi bi-stop"></i> 取消任务
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 浏览和点赞 -->
+        <div class="feature-section">
+            <h3><i class="bi bi-heart"></i> 自动浏览和点赞</h3>
+            <p class="text-muted">自动浏览主页文章并进行点赞，模拟真实用户行为</p>
+            <form id="browseLikeForm">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label for="browseCount" class="form-label">浏览文章数量</label>
+                            <input type="number" class="form-control" id="browseCount" 
+                                   min="1" max="20" value="10" required>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">执行模式</label>
+                            <select class="form-select" id="executeMode">
+                                <option value="async">异步执行（推荐）</option>
+                                <option value="sync">同步执行</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">&nbsp;</label>
+                            <button type="submit" class="btn btn-warning d-block w-100">
+                                <i class="bi bi-play-circle"></i> 开始浏览点赞
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+            <div id="browseLikeControls" class="mt-3" style="display: none;">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i> 浏览点赞任务正在运行中...
+                    <button id="cancelBrowseLikeBtn" class="btn btn-sm btn-outline-warning ms-2">
+                        <i class="bi bi-stop"></i> 取消任务
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 内容搜索 -->
+        <div class="feature-section">
+            <h3><i class="bi bi-search"></i> 内容搜索</h3>
+            <p class="text-muted">搜索小红书内容</p>
+            <form id="searchForm">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="mb-3">
+                            <label for="searchKeyword" class="form-label">搜索关键词</label>
+                            <input type="text" class="form-control" id="searchKeyword" required>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">&nbsp;</label>
+                            <button type="submit" class="btn btn-primary d-block w-100">
+                                <i class="bi bi-search"></i> 搜索
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+            <div id="searchResult" class="mt-3"></div>
+        </div>
+
+        <!-- 获取Feeds -->
+        <div class="feature-section">
+            <h3><i class="bi bi-list-ul"></i> 获取内容列表</h3>
+            <p class="text-muted">获取用户发布的内容列表</p>
+            <button id="getFeedsBtn" class="btn btn-outline-info">
+                <i class="bi bi-download"></i> 获取Feeds
+            </button>
+            <div id="feedsResult" class="mt-3"></div>
+        </div>
+
+        <!-- 任务管理 -->
+        <div class="feature-section">
+            <h3><i class="bi bi-list-task"></i> 任务管理</h3>
+            <p class="text-muted">查看和管理正在执行的任务</p>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <button id="refreshTasksBtn" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-clockwise"></i> 刷新任务
+                </button>
+                <button id="clearCompletedBtn" class="btn btn-outline-danger">
+                    <i class="bi bi-trash"></i> 清理已完成任务
+                </button>
+            </div>
+            <div id="tasksContainer" class="row"></div>
+        </div>
+
+        <!-- 实时日志 -->
+        <div class="feature-section">
+            <h3><i class="bi bi-terminal"></i> 实时日志</h3>
+            <p class="text-muted">查看系统实时日志信息</p>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted">WebSocket连接状态: <span id="wsStatus" class="badge bg-secondary">未连接</span></span>
+                <button id="clearLogBtn" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-x-circle"></i> 清空日志
+                </button>
+            </div>
+            <div id="logContainer" class="log-container">
+                <div class="log-message text-muted">等待连接...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 任务详情模态框 -->
+    <div class="modal fade" id="taskDetailModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">任务详情</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="taskDetailContent"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                    <button type="button" id="deleteTaskBtn" class="btn btn-danger">删除任务</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/app.js"></script>
+</body>
+</html> 
